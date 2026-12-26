@@ -1,0 +1,147 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidAnalysis(data, uid) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'lectureFileName',
+        'examFileNames',
+        'hasPastExams',
+        'createdAt',
+        'concepts',
+        'questions'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'lectureFileName',
+        'examFileNames',
+        'hasPastExams',
+        'createdAt',
+        'concepts',
+        'questions'
+      ])
+      && data.ownerId is string
+      && data.ownerId == uid
+      && isValidId(data.ownerId)
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 120
+      && data.lectureFileName is string
+      && data.lectureFileName.size() >= 1
+      && data.lectureFileName.size() <= 200
+      && data.examFileNames is list
+      && data.examFileNames.size() <= 3
+      && (data.examFileNames.size() == 0 || data.examFileNames[0] is string)
+      && data.hasPastExams is bool
+      && data.createdAt == request.time
+      && data.concepts is list
+      && data.concepts.size() >= 8
+      && data.concepts.size() <= 12
+      && data.concepts[0] is map
+      && data.questions is list
+      && data.questions.size() == 10
+      && data.questions[0] is map;
+    }
+
+    function isValidAttempt(data, uid, analysisId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'analysisId',
+        'mode',
+        'score',
+        'correctCount',
+        'totalQuestions',
+        'weakConcepts',
+        'answers',
+        'completedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'analysisId',
+        'mode',
+        'score',
+        'correctCount',
+        'totalQuestions',
+        'weakConcepts',
+        'answers',
+        'completedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == uid
+      && isValidId(data.ownerId)
+      && data.analysisId is string
+      && data.analysisId == analysisId
+      && isValidId(data.analysisId)
+      && data.mode in ['full', 'wrong_only']
+      && data.score is int
+      && data.score >= 0
+      && data.score <= 100
+      && data.correctCount is int
+      && data.correctCount >= 0
+      && data.correctCount <= 10
+      && data.totalQuestions is int
+      && data.totalQuestions >= 1
+      && data.totalQuestions <= 10
+      && data.correctCount <= data.totalQuestions
+      && data.weakConcepts is list
+      && data.weakConcepts.size() <= 12
+      && (data.weakConcepts.size() == 0 || data.weakConcepts[0] is string)
+      && data.answers is list
+      && data.answers.size() >= 1
+      && data.answers.size() <= 10
+      && data.answers[0] is map
+      && data.completedAt == request.time;
+    }
+
+    // Analyses belonging strictly to the authenticated owner
+    match /users/{uid}/analyses/{analysisId} {
+      allow get: if isOwner(uid) && isValidId(analysisId);
+      allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(uid) && isValidId(analysisId) && isValidAnalysis(incoming(), uid);
+      allow update: if false;
+      allow delete: if isOwner(uid) && isValidId(analysisId);
+
+      // Quiz attempts subcollection (strictly scoped to owner and existing parent analysis)
+      match /attempts/{attemptId} {
+        allow get: if isOwner(uid)
+          && isValidId(analysisId)
+          && isValidId(attemptId)
+          && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(uid) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(uid)
+          && isValidId(analysisId)
+          && isValidId(attemptId)
+          && isValidAttempt(incoming(), uid, analysisId)
+          && exists(/databases/$(database)/documents/users/$(uid)/analyses/$(analysisId))
+          && get(/databases/$(database)/documents/users/$(uid)/analyses/$(analysisId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isOwner(uid) && isValidId(analysisId) && isValidId(attemptId);
+      }
+    }
+  }
+}

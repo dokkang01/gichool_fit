@@ -1,0 +1,6 @@
+{
+  "name": "기출핏",
+  "description": "강의자료와 기출문제 PDF를 분석해 출제 빈도 높은 핵심 개념과 우선순위 퀴즈를 제공하는 대학생 시험 공부 도구",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

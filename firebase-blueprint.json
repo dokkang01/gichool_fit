@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "Analysis": {
+      "title": "Analysis",
+      "description": "Stored analysis summary and 10 generated quiz questions for a user's uploaded lecture and past exam PDFs (never stores raw PDFs or full extracted text).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Study analysis title derived from lecture material",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lectureFileName": {
+          "type": "string",
+          "description": "Original lecture PDF filename",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "examFileNames": {
+          "type": "array",
+          "description": "Original past exam PDF filenames (up to 3)"
+        },
+        "hasPastExams": {
+          "type": "boolean",
+          "description": "Whether past exam PDFs were included in the analysis"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "concepts": {
+          "type": "array",
+          "description": "8 to 12 extracted core concepts with frequency, evidence, and importance"
+        },
+        "questions": {
+          "type": "array",
+          "description": "10 prioritized quiz questions (7 multiple choice, 3 short answer)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "lectureFileName",
+        "examFileNames",
+        "hasPastExams",
+        "createdAt",
+        "concepts",
+        "questions"
+      ]
+    },
+    "Attempt": {
+      "title": "Attempt",
+      "description": "Completed quiz attempt record under an analysis",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "analysisId": {
+          "type": "string",
+          "description": "Parent analysis document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["full", "wrong_only"],
+          "description": "Whether the attempt covered all questions or only wrong answers"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Percentage score (0-100)"
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of correct answers"
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions in this attempt"
+        },
+        "weakConcepts": {
+          "type": "array",
+          "description": "Concept names missed in this attempt"
+        },
+        "answers": {
+          "type": "array",
+          "description": "Per-question answer records and correctness flags"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server completion timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "analysisId",
+        "mode",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "weakConcepts",
+        "answers",
+        "completedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/Analysis" },
+      "description": "User-owned PDF analysis results and generated quiz sets"
+    },
+    "/users/{uid}/analyses/{analysisId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/Attempt" },
+      "description": "Completed quiz attempts belonging to an analysis"
+    }
+  }
+}
